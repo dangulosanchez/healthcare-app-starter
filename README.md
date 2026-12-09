@@ -52,7 +52,7 @@ npm run build
 TEST_MONGODB_URI='mongodb://127.0.0.1:27047/?replicaSet=healthstarter' npm test
 ```
 
-The integration test creates and drops its own uniquely named database. Use a disposable replica set. The test checks organization isolation, role differences, immediate membership revocation, audit entries, and transaction rollback when the audit write fails. Without `TEST_MONGODB_URI`, the integration test is skipped.
+The integration test creates and drops its own uniquely named database. Use a disposable replica set. The test checks organization isolation, role differences, immediate membership revocation, audit entries, and transaction rollback when the audit write fails. Without `TEST_MONGODB_URI`, the integration test is skipped. The GitHub Actions workflow starts a disposable replica set and supplies the URI on pull requests and pushes to `main`.
 
 ## Before using real patient data
 

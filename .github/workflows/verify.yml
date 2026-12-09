@@ -1,0 +1,38 @@
+name: Verify starter
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Start MongoDB replica set
+        run: |
+          docker run --detach --rm --name healthcare-ci-mongo \
+            --publish 127.0.0.1:27017:27017 mongo:8.0 \
+            mongod --replSet healthci --bind_ip_all
+          node apps/api/test/init-replica-set.mjs 27017 healthci
+      - name: Run test suite against MongoDB
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=healthci
+        run: npm test
+      - name: Read MongoDB diagnostics
+        if: failure()
+        run: docker logs healthcare-ci-mongo || true
