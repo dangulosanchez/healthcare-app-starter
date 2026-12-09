@@ -1,0 +1,33 @@
+{
+  "name": "healthcare-app-starter",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": "^22.18.0 || ^24.3.0 || >=26.0.0"
+  },
+  "scripts": {
+    "dev:api": "npm run dev -w @health/api",
+    "dev:admin": "npm run dev -w @health/admin",
+    "build:packages": "npm run build -w @health/contracts && npm run build -w @health/core && npm run build -w @health/services",
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
+    "test": "npm run build:packages && npm test -w @health/api",
+    "build": "npm run build:packages && npm run build -w @health/api && npm run build -w @health/admin",
+    "postinstall": "npm run build:packages",
+    "seed:demo": "npm run seed:demo -w @health/api"
+  },
+  "dependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}
