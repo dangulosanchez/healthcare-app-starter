@@ -32,10 +32,7 @@ export function useResource<T>(endpoint: string | ApiQuery<T> | null) {
       },
       (error: unknown) => {
         if (!controller.signal.aborted) {
-          setResult((previous) => {
-            if (request.background && previous?.path === path && previous.resource.status === "ready") return previous;
-            return { path, requestCount: request.count, resource: { status: "failed", message: errorMessage(error) } };
-          });
+          setResult({ path, requestCount: request.count, resource: { status: "failed", message: errorMessage(error) } });
         }
       },
     );

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import { test } from 'node:test';
-import type { AuditEvent, Patient, User } from '@health/contracts';
+import { ORGANIZATION_UNAVAILABLE, type ApiErrorBody, type AuditEvent, type Patient, type User } from '@health/contracts';
 import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { seedDemo } from '../src/demo-data.js';
@@ -93,7 +93,13 @@ test('organization scope, patient access, and the audit trail hold through the A
   const setStatus = (path: string, { cookie }: { cookie: string }, status = 'archived', requestOrigin = origin) =>
     request(path, { cookie, method: 'PATCH', body: { status }, origin: requestOrigin });
 
-  assert.equal((await request(southPatients, clinician)).status, 404);
+  const inaccessibleOrg = await request(southPatients, clinician);
+  assert.equal(inaccessibleOrg.status, 404);
+  const orgError = await inaccessibleOrg.json() as ApiErrorBody;
+  assert.equal(orgError.error.code, ORGANIZATION_UNAVAILABLE);
+  const missingOrg = await request('/orgs/' + new mongoose.Types.ObjectId() + '/patients', clinician);
+  assert.equal(missingOrg.status, 404);
+  assert.deepEqual(await missingOrg.json(), orgError);
   assert.equal((await request(southAudit, clinician)).status, 404);
   assert.equal((await request(southPatients, admin)).status, 403);
   assert.equal((await request(northPatients, auditor)).status, 403);
@@ -102,7 +108,9 @@ test('organization scope, patient access, and the audit trail hold through the A
   assert.equal((await setStatus(record, auditor)).status, 403);
   assert.equal((await setStatus(record, clinician, 'archived', 'https://another.example.test')).status, 403);
 
-  assert.equal((await request(foreignAtNorth, clinician)).status, 404);
+  const missingPatient = await request(foreignAtNorth, clinician);
+  assert.equal(missingPatient.status, 404);
+  assert.equal((await missingPatient.json() as ApiErrorBody).error.code, 'not_found');
   assert.equal((await setStatus(foreignAtNorth, clinician)).status, 404);
   const unexpectedValue = await request(record, {
     cookie: clinician.cookie, method: 'PATCH', body: { status: 'archived', orgId: south.id },
@@ -129,7 +137,9 @@ test('organization scope, patient access, and the audit trail hold through the A
   assert.ok(southEvents.events.every((event) => event.actorId !== clinician.user.id && event.patientId !== northId));
 
   await MembershipModel.updateOne({ accountId: clinician.user.id, orgId: north.id }, { active: false });
-  assert.equal((await request(record, clinician)).status, 404);
+  const revokedMembership = await request(record, clinician);
+  assert.equal(revokedMembership.status, 404);
+  assert.deepEqual(await revokedMembership.json(), orgError);
   const session = await json<{ user: User }>(await request('/auth/session', clinician));
   assert.deepEqual(session.user.organizations, []);
   assert.equal((await request('/auth/sign-out', { ...clinician, method: 'POST' })).status, 204);

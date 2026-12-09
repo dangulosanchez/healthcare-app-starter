@@ -4,7 +4,7 @@ import { patients } from "@health/services";
 import { ArrowLeft } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import { errorMessage } from "../../api";
+import { ApiError, errorMessage } from "../../api";
 import { Button, Notice, SelectField } from "../../components/controls";
 import { Icon } from "../../components/icon";
 import { PageHeading } from "../../components/layout";
@@ -29,14 +29,16 @@ export function PatientDetailPage({ org }: { org: OrganizationAccess }) {
           <div><dt>Status</dt><dd>{PATIENT_STATUS_LABELS[patient.status]}</dd></div>
         </dl>
         {hasOrgPermission(org.role, "patients:write") && (
-          <PatientStatusForm key={patient.id} orgId={org.id} patient={patient} onSaved={refresh} />
+          <PatientStatusForm key={patient.id} orgId={org.id} patient={patient} onSaved={refresh} onAccessError={retry} />
         )}
       </>}
     </>
   );
 }
 
-function PatientStatusForm({ orgId, patient, onSaved }: { orgId: string; patient: Patient; onSaved: () => void }) {
+function PatientStatusForm({ orgId, patient, onSaved, onAccessError }: {
+  orgId: string; patient: Patient; onSaved: () => void; onAccessError: () => void;
+}) {
   const send = useApiMutation();
   const [selected, setSelected] = useState<PatientStatus>(patient.status);
   const [saved, setSaved] = useState<PatientStatus>(patient.status);
@@ -56,6 +58,7 @@ function PatientStatusForm({ orgId, patient, onSaved }: { orgId: string; patient
       onSaved();
     } catch (error) {
       setProblem(errorMessage(error));
+      if (error instanceof ApiError && (error.status === 403 || error.status === 404)) onAccessError();
     } finally {
       setBusy(false);
     }

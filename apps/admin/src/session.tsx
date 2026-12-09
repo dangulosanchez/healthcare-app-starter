@@ -1,4 +1,4 @@
-import type { User } from "@health/contracts";
+import { ORGANIZATION_UNAVAILABLE, type User } from "@health/contracts";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ApiError, errorMessage, request } from "./api";
@@ -22,6 +22,7 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>({ status: "loading" });
   const generation = useRef(0);
+  const accountGeneration = useRef(0);
 
   const refresh = useCallback(async () => {
     const current = ++generation.current;
@@ -55,6 +56,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [refresh, session.status]);
 
   const signIn = useCallback(async (email: string, password: string) => {
+    accountGeneration.current++;
     const current = ++generation.current;
     const { user } = await request<{ user: User }>("/auth/sign-in", {
       method: "POST",
@@ -66,16 +68,34 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await request("/auth/sign-out", { method: "POST" });
+    accountGeneration.current++;
     generation.current++;
     setSession({ status: "anonymous" });
   }, []);
 
   const api = useCallback(async <T,>(path: string, options?: RequestInit) => {
+    const account = accountGeneration.current;
     try {
       return await request<T>(path, options);
     } catch (error) {
-      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      if (account !== accountGeneration.current || options?.signal?.aborted || !(error instanceof ApiError)) throw error;
+
+      if (error.status === 401) {
+        accountGeneration.current++;
+        generation.current++;
+        setSession({ status: "anonymous" });
+      } else if (error.status === 403) {
         void refresh();
+      } else if (error.status === 404 && error.code === ORGANIZATION_UNAVAILABLE) {
+        const orgId = /^\/orgs\/([a-f0-9]{24})(?:\/|$)/i.exec(path)?.[1].toLowerCase();
+        if (orgId) {
+          setSession((existing) => {
+            if (existing.status !== "active") return existing;
+            const organizations = existing.user.organizations.filter(({ id }) => id !== orgId);
+            return { status: "active", user: { ...existing.user, organizations } };
+          });
+          void refresh();
+        }
       }
       throw error;
     }

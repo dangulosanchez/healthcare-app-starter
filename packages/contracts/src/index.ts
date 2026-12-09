@@ -59,6 +59,8 @@ export interface AuditEvent {
   patientId?: string;
 }
 
+export const ORGANIZATION_UNAVAILABLE = 'organization_unavailable';
+
 export interface ApiErrorBody {
   error: { code: string; message: string };
 }

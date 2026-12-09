@@ -1,4 +1,4 @@
-import type { AuditAction, OrgPermission, OrgRole } from '@health/contracts';
+import { ORGANIZATION_UNAVAILABLE, type AuditAction, type OrgPermission, type OrgRole } from '@health/contracts';
 import { hasOrgPermission } from '@health/core';
 import type { RequestHandler } from 'express';
 import type { Types } from 'mongoose';
@@ -20,7 +20,7 @@ export const requireOrganization: RequestHandler = async (req, res, next) => {
   const actorId = res.locals.account._id;
   const membership = await MembershipModel.findOne({ accountId: actorId, orgId: requestedOrg, active: true });
   if (!membership || !await OrganizationModel.exists({ _id: membership.orgId })) {
-    throw new ApiError(404, 'not_found', 'Organization not found.');
+    throw new ApiError(404, ORGANIZATION_UNAVAILABLE, 'Organization not found.');
   }
 
   res.locals.orgAccess = { orgId: membership.orgId, actorId, role: membership.role };

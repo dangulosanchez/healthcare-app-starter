@@ -38,6 +38,7 @@ Administrators can view and update patients and review audit activity in their o
 ## Access and audit design
 
 - The API checks the current account and membership on every organization request. Each patient or audit query includes the organization from that checked membership. The client uses the same role permissions to display available actions.
+- A rejected resource refresh clears the displayed response. If the API reports that an organization is unavailable, the browser closes that workspace and refreshes the account’s organization list.
 - The browser uses an HTTP-only, same-site cookie. The API stores session token hashes, checks the browser origin on writes, and requires HTTPS for the configured production web origin. The demo uses local password sign-in.
 - The audit trail records the actor, timestamp, action, outcome, and opaque record ID when applicable. It captures patient directory and record reads, status changes, audit log reads, and in-organization policy denials. Ordinary API errors carry no patient payload. The audit API shows the latest 100 events for the selected organization.
 - When an audit entry cannot be saved, patient reads return an error and patient changes roll back. The API has no audit editing endpoints. Database-level tamper resistance, long-term retention, and monitoring require deployment controls.
